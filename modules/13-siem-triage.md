@@ -32,6 +32,43 @@
 4. เขียน timeline
 5. ตอบ: เข้ามาทางไหน ทำอะไร ไปถึงไหน
 
+### เติมเต็มราย task
+
+#### Task 3 · กับดักเรื่องเวลาและการทำ normalization
+
+- เครื่องตั้ง timezone ต่างกันหรือนาฬิกาเพี้ยน timeline จะผิด ใช้ NTP และรายงานเป็น UTC
+- แยกเวลาเกิดเหตุกับเวลาที่ SIEM ได้รับ
+- normalization ทำให้ `src`, `source_ip`, `client` กลายเป็นฟิลด์เดียว ถ้าค้นไม่เจอให้เช็กชื่อฟิลด์ดิบ
+
+#### Task 4 · ตัวอย่างคำค้น Windows
+
+```spl
+index=win source=*Sysmon* EventCode=1 (Image="*\\Temp\\*" OR Image="*\\Public\\*")
+index=win source=*Sysmon* EventCode=3 | stats count by Image, DestinationIp, DestinationPort
+index=win source=*Security* (EventCode=4625 OR EventCode=4624)
+index=win source=*System* EventCode=7045
+```
+
+#### Task 5 · ตัวอย่างคำค้น Linux และ osquery
+
+```spl
+index=linux source=*auth.log* ("Failed password" OR "Accepted password")
+index=linux source=*auth.log* sudo COMMAND=*
+index=linux source=*syslog* (CRON OR systemd)
+```
+**osquery** ถามสถานะเครื่องด้วย SQL เช่น `select * from crontab;` ใช้คู่กับ auditd ซึ่งบันทึกเหตุการณ์
+
+#### Task 6 · สามรูปแบบใน web log
+
+```spl
+# brute force (เครื่องมืออย่าง Hydra)
+index=web method=POST uri_path="*login*" | stats count by clientip, useragent | where count > 100
+# web shell
+index=web uri_path="*.php" uri_query="*cmd=*"
+# DDoS
+index=web | timechart span=1m count by clientip limit=10
+```
+
 ---
 
 ## 13.2 Alert Triage With Splunk
@@ -60,6 +97,25 @@ index=web uri_path="*.php" method=POST
 ```
 ไฟล์ที่มีคนเรียกน้อยรายในโฟลเดอร์ upload ควรตรวจก่อน แล้วหา process ที่ web server สร้าง
 
+### เติมเต็มราย task
+
+#### Task 2 · ขั้นต่อไปหลังยืนยัน brute force
+
+หาว่าบัญชีที่เข้าได้ทำอะไรต่อ: ใช้ sudo/su ไหม, สร้างบัญชีใหม่ไหม, มี IP นี้บนเครื่องอื่นไหม แล้วเสนอ: บล็อก IP, ล็อกบัญชี, reset รหัส
+
+#### Task 3 · ขั้นต่อไปหลังพบ persistence
+
+เปิดดูคำสั่งของ task → ไฟล์ที่ชี้ไปมาจากไหน → process ไหนสร้าง task → ผู้ใช้นั้น login จากไหน → มีเครื่องอื่นมี task ชื่อเดียวกันไหม
+
+#### Task 4 · รูปแบบ CMS ถูกยึดแล้ววาง web shell
+
+ลำดับที่พบได้: เดารหัสหน้า admin ของ CMS → login ได้ → ใช้ตัวแก้ไขไฟล์ธีม/ปลั๊กอินเขียน web shell → เรียกใช้
+```spl
+index=web (uri="*wp-login*" OR uri="*admin-ajax*" OR uri="*editor.php*")
+| table _time clientip method uri status useragent
+| sort 0 _time
+```
+
 ---
 
 ## 13.3 Alert Triage With Elastic
@@ -82,6 +138,24 @@ event.code : 1 and process.parent.name : ("w3wp.exe" or "httpd.exe" or "nginx.ex
 process.command_line : (*whoami* or *-enc* or *certutil*)
 ```
 เพิ่มคอลัมน์ `user.name`, `host.name`, `process.parent.command_line`, `process.command_line` แล้วเรียงตามเวลา จะเห็นเรื่องราว
+
+### เติมเต็มราย task
+
+#### Task 2 · เตรียมก่อนค้นใน Kibana
+
+เปิด Discover → เลือก data view ให้ตรง → ตั้งช่วงเวลาตามสถานการณ์ (ถ้าไม่เห็นข้อมูล ให้สงสัยช่วงเวลาก่อน)
+
+#### Task 5 · กรณี PowerShell ที่ไม่มี alert
+
+ไม่มี alert ไม่ได้แปลว่าไม่เกิดอะไร ให้
+1. ตีกรอบจาก alert ที่มี (เครื่อง ผู้ใช้ เวลา)
+2. ยืนยันต้นทางว่ามาจาก session หรือ web process ใด
+3. ตรวจการเปลี่ยนสิทธิ์
+4. เชื่อมข้ามแหล่ง log
+```
+process.name : "powershell.exe" and host.name : "<เครื่อง>"
+winlog.event_id : 4104 and host.name : "<เครื่อง>"
+```
 
 ---
 

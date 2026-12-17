@@ -40,6 +40,20 @@
 
 เครื่องมือ: EvtxECmd, Timeline Explorer, SysmonView, Wireshark, Zui (Brim)
 
+### เติมเต็มราย task
+
+#### Task 2 · พื้นฐานการวิเคราะห์ log ก่อนเริ่ม
+
+ตั้งคำถามก่อนเปิดไฟล์ แล้วใช้ Sysmon เป็นแกน: 1 (process), 3 (network), 11 (file), 13 (registry), 22 (DNS) ผูกกันด้วย ProcessId/ParentProcessId และเวลา
+
+#### Task 3 · เตรียมหลักฐานด้วยเครื่องมือ
+
+```powershell
+Get-FileHash .\* -Algorithm SHA256
+.\EvtxECmd.exe -f .\sysmon.evtx --csv . --csvf sysmon.csv
+```
+เปิด CSV ด้วย Timeline Explorer กรองและจัดกลุ่มตาม Event ID ส่วน Event Viewer ใช้ดูราย event
+
 ---
 
 ## 14.2 Boogeyman 1 — อีเมล → เครื่อง → เครือข่าย
@@ -63,6 +77,17 @@ tshark -r capture.pcapng -Y 'http.request.method == "POST"' -T fields -e ip.dst 
 tshark -r capture.pcapng -Y 'dns.flags.response == 0' -T fields -e dns.qry.name
 ```
 ถ้าข้อมูลถูกส่งออกทาง DNS: รวม subdomain ตามลำดับ → decode → ประกอบไฟล์คืน
+
+### เติมเต็มราย task
+
+#### Task 2 · คำสั่งพื้นฐานกับไฟล์อีเมล
+
+```bash
+cat dump.eml | less
+grep -iE "^(From|To|Reply-To|Subject|Date|DKIM-Signature|List-Unsubscribe)" dump.eml
+sed -n '<บรรทัดเริ่ม>,<บรรทัดจบ>p' dump.eml | base64 -d > attachment.bin
+lnkparse shortcut.lnk
+```
 
 ---
 

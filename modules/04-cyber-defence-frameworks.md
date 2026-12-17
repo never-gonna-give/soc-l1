@@ -37,6 +37,15 @@
 | Tools | backdoor, password cracker | ใช้ YARA, fuzzy hash, signature |
 | TTPs | Pass-the-Hash, spear phishing | อ้างอิง MITRE ATT&CK |
 
+### เติมเต็มราย task
+
+#### Task 4 · ดู domain จากรายงาน sandbox
+
+ในรายงาน sandbox (เช่น ANY.RUN) ดูสามแท็บ
+- **HTTP Requests** — ขอ URL อะไร ได้ไฟล์อะไรกลับมา
+- **Connections** — process ไหนต่อไป IP/port ใด
+- **DNS Requests** — ถามชื่ออะไร (ถามก่อนต่อจริง จึงเห็น C2 แม้ต่อไม่สำเร็จ)
+
 ---
 
 ## 4.2 Cyber Kill Chain
@@ -54,6 +63,29 @@
 | 7. Actions on Objectives | ขโมยข้อมูล, เข้ารหัสเรียกค่าไถ่, ลบ backup | DLP, เฝ้าข้อมูลขาออก, backup แยก |
 
 **ข้อจำกัด:** เน้นการบุกจากภายนอกและ malware ไม่ครอบคลุม insider หรือการเคลื่อนที่ภายในละเอียดพอ
+
+### เติมเต็มราย task
+
+#### Task 2 · Recon แบบ passive และ active
+
+| | Passive | Active |
+|---|---|---|
+| แตะระบบเป้าหมาย | ไม่ | ใช่ |
+| ตัวอย่าง | OSINT, WHOIS, โซเชียล, เก็บอีเมล | สแกน port, ดึง banner |
+| เราตรวจเจอ | แทบไม่ได้ | ได้จาก log |
+
+#### Task 3 · คำที่ต้องแยกในขั้น Weaponization
+
+- **Malware** — ซอฟต์แวร์ที่ออกแบบมาเพื่อทำอันตราย
+- **Exploit** — โค้ดที่ใช้ประโยชน์จากช่องโหว่
+- **Payload** — ส่วนที่ทำงานจริงหลังเข้าได้แล้ว
+
+#### Task 6 · เทคนิคฝังตัวและพรางตัว
+
+- ติดตั้ง backdoor หรือ web shell
+- สร้าง service หรือ run key
+- **Masquerading** — ตั้งชื่อไฟล์เลียนแบบของระบบ
+- **Timestomping** — แก้เวลาของไฟล์ให้ดูเก่า ทำให้ timeline หลอก (เทียบกับ log อื่นเสมอ)
 
 ---
 
@@ -73,6 +105,55 @@
 - **STRIDE** — Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege
 - **DREAD** — ให้คะแนน Damage, Reproducibility, Exploitability, Affected users, Discoverability
 - **CVSS** — คะแนนความรุนแรงของช่องโหว่
+
+### เติมเต็มราย task
+
+#### Task 2 · ที่มาของคำว่า kill chain
+
+เป็นคำจากการทหาร หมายถึงลำดับขั้นของการโจมตีเป้าหมาย ในความปลอดภัยไซเบอร์ใช้อธิบายขั้นที่ผู้โจมตีต้องผ่าน ซึ่งเราตัดได้ทุกข้อต่อ
+
+#### Task 4 · เทียบกับกรอบอื่น
+
+| กรอบ | จุดเด่น |
+|---|---|
+| Cyber Kill Chain | 7 ขั้น เข้าใจง่าย เน้นการบุกจากนอก |
+| ATT&CK | ละเอียดระดับเทคนิค ไม่บังคับลำดับ |
+| Unified Kill Chain | 18 ขั้น ครอบคลุมทั้งภายนอกและภายใน ย้อนและข้ามขั้นได้ |
+
+กรอบเหล่านี้ใช้เสริมกัน ไม่ได้แข่งกัน
+
+#### Task 5 · ช่วง In ทีละขั้น
+
+| ขั้น | ความหมาย |
+|---|---|
+| Reconnaissance | สำรวจเป้าหมาย |
+| Weaponization | เตรียมเครื่องมือและโครงสร้างพื้นฐาน |
+| Delivery | ส่งถึงเป้าหมาย |
+| Social Engineering | หลอกคนให้ทำ |
+| Exploitation | ใช้ช่องโหว่ให้โค้ดทำงาน |
+| Persistence | ทำให้กลับเข้ามาได้ |
+| Defense Evasion | หลบการตรวจจับ |
+| Command & Control | สื่อสารกับเครื่องที่ยึด |
+
+#### Task 6 · ช่วง Through ทีละขั้น
+
+| ขั้น | ความหมาย |
+|---|---|
+| Pivoting | ใช้เครื่องที่ยึดเป็นสะพานไปโซนที่เข้าตรงไม่ได้ |
+| Discovery | สำรวจผู้ใช้ เครื่อง สิทธิ์ |
+| Privilege Escalation | ยกระดับสิทธิ์ |
+| Execution | รันโค้ดบนเครื่องภายใน |
+| Credential Access | ขโมยรหัสหรือ token |
+| Lateral Movement | ย้ายไปเครื่องอื่น |
+
+#### Task 7 · ช่วง Out ทีละขั้น
+
+| ขั้น | ความหมาย |
+|---|---|
+| Collection | รวบรวมข้อมูลที่ต้องการ |
+| Exfiltration | ส่งออกนอกองค์กร |
+| Impact | ทำลาย เข้ารหัส หรือทำให้ใช้ไม่ได้ |
+| Objectives | บรรลุเป้าหมายเชิงกลยุทธ์ เช่น เงินหรือการจารกรรม |
 
 ---
 
@@ -116,6 +197,28 @@ Tactics ฝั่ง Enterprise: Reconnaissance, Resource Development, Initial A
 | Caldera | จำลองการโจมตีอัตโนมัติ |
 | Engage | การวางกับดักและโต้ตอบผู้โจมตี |
 | ATLAS | ภัยต่อระบบ AI |
+
+### เติมเต็มราย task
+
+#### Task 3 · ใครใช้ ATT&CK และใช้อย่างไร
+
+| ผู้ใช้ | การใช้ |
+|---|---|
+| SOC analyst | ติดป้าย alert และเล่าเหตุการณ์เป็นภาษาเดียวกัน |
+| Detection engineer | หาช่องว่างของกฎ |
+| Incident responder | เดาขั้นถัดไปของผู้โจมตี |
+| Threat intel | สรุปพฤติกรรมกลุ่ม |
+| Red/Purple team | วางแผนจำลองการโจมตี |
+
+ตัวอย่างการ map: "Word สั่งรัน PowerShell ดาวน์โหลดไฟล์" → T1566.001, T1204.002, T1059.001, T1105
+
+#### Task 5 · รูปแบบของ analytic ใน CAR
+
+แต่ละรายการระบุเทคนิคที่เกี่ยวข้อง สมมติฐานการตรวจจับ และตัวอย่างการใช้งานหลายแบบ เช่น pseudocode, คำค้น Splunk, EQL ให้เอาไปปรับชื่อฟิลด์ก่อนใช้จริง
+
+#### Task 7 · Adversary emulation
+
+**Emulation plan** คือแผนทีละขั้นสำหรับเลียนแบบกลุ่มผู้โจมตีกลุ่มหนึ่ง ใช้ทดสอบว่าเราตรวจจับได้จริงหรือไม่ รันเองหรือรันอัตโนมัติด้วย **Caldera** (ทำเฉพาะระบบที่ได้รับอนุญาต)
 
 ---
 

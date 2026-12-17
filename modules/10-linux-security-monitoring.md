@@ -46,6 +46,31 @@ sudo ausearch -k exec -i
 ```
 field ที่ใช้บ่อย: `pid`, `ppid`, `auid` (ผู้ใช้ตอน login แม้ sudo แล้วก็ยังตามได้), `exe`, `key`
 
+### เติมเต็มราย task
+
+#### Task 2 · รูปแบบและข้อควรระวังของ text log
+
+บรรทัดทั่วไป: `เวลา  ชื่อเครื่อง  process[pid]: ข้อความ`
+- ไม่มีรูปแบบกลาง แต่ละโปรแกรมเขียนต่างกัน
+- ถูก rotate และลบตามรอบ
+- distro ต่างกัน path ต่างกัน
+- root แก้หรือลบได้ จึงควรส่งออกไป SIEM
+
+#### Task 3 · ตัวอย่างบรรทัดใน auth.log
+
+```
+sshd[812]: Accepted publickey for deploy from 10.0.0.8 port 51122 ssh2
+sshd[913]: Failed password for invalid user test from 203.0.113.7 port 40022 ssh2
+sudo:   alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/cat /etc/shadow
+useradd[1201]: new user: name=svc2, UID=1002, GID=1002
+CRON[1300]: pam_unix(cron:session): session opened for user root
+```
+ดูได้ทั้ง login/logout, `su`, `sudo`, การจัดการผู้ใช้ และ cron
+
+#### Task 6 · ทางเลือกแทน auditd
+
+Sysmon for Linux, Falco, osquery, EDR เชิงพาณิชย์ — เลือกตามว่าต้องการ log รูปแบบใดและรับภาระเครื่องได้แค่ไหน
+
 ---
 
 ## 10.2 Linux Threat Detection 1 — Initial Access
@@ -71,6 +96,41 @@ ausearch -i -x /bin/sh
 ### ช่องทางที่ซับซ้อนกว่า
 - **Supply chain** — package หรือ dependency ถูกฝังโค้ด
 - **Human-led** — admin รันสคริปต์จากอินเทอร์เน็ต (`curl ... | bash`)
+
+### เติมเต็มราย task
+
+#### Task 3 · คำถามที่ต้องตอบเมื่อพบ login SSH
+
+| คำถาม | ดู |
+|---|---|
+| บัญชีนี้ควร login ไหม | บัญชีคน บัญชีบริการ หรือ automation |
+| จาก IP ไหน | ภายใน/ภายนอก, ASN, ชื่อเสียง |
+| เคย login แบบนี้ไหม | ประวัติ เวลา วิธี (password/key) |
+| ก่อนหน้ามีความพยายามล้มเหลวไหม | brute force |
+| หลังเข้าแล้วทำอะไร | คำสั่งและ process |
+
+บัญชี automation ที่จู่ ๆ login จาก IP ใหม่ด้วยรหัสผ่านคือเรื่องผิดปกติ
+
+#### Task 4 · หา payload ใน log ของเว็บ
+
+```
+203.0.113.7 - - "GET /ping?host=127.0.0.1 HTTP/1.1" 200
+203.0.113.7 - - "GET /ping?host=127.0.0.1;whoami HTTP/1.1" 200
+```
+`;whoami` ในพารามิเตอร์คือ command injection — ค้นด้วย `grep -E ";|%3B|\|\||&&" /var/log/nginx/access.log` แล้วคัดด้วยตา นอกจากเว็บให้ดู log ของฐานข้อมูล VPN และบริการอื่นที่เปิดอยู่
+
+#### Task 5 · ไล่ process tree ด้วย auditd
+
+```bash
+sudo ausearch -i -x whoami          # ใครรัน whoami (ดู ppid)
+sudo ausearch -i --pid <ppid>       # พ่อคือใคร
+sudo ausearch -i --ppid <pid>       # ลูกมีอะไรบ้าง
+```
+ไล่ขึ้นจนเจอบริการต้นทาง แล้วไล่ลงดูว่าผู้โจมตีทำอะไรบ้าง
+
+#### Task 6 · ตรวจการเจาะแบบ supply chain และ human-led
+
+ใช้วิธีเดียวกัน: ดู process tree หาว่า package manager, สคริปต์ติดตั้ง หรือ session ของ admin สร้างลูกที่ผิดปกติ (ต่อออกภายนอก, ดาวน์โหลด binary, แตะ credential)
 
 ---
 
@@ -101,6 +161,34 @@ ausearch -i -x /bin/sh
 7. สแกนหา SSH ของเครื่องอื่นต่อ
 
 สัญญาณรวม: CPU พุ่ง, ต่อไป mining pool, process ชื่อเลียนแบบของระบบ
+
+### เติมเต็มราย task
+
+#### Task 3 · discovery เฉพาะทาง และวิธีตรวจ
+
+นอกจากคำสั่งพื้นฐาน ผู้โจมตีอาจหาเฉพาะสิ่งที่ต้องการ: รหัสผ่านในไฟล์ (`grep -ri password`, `find / -name "*.env"`), key ใน `~/.ssh`, เครื่องมือป้องกัน (`ps aux | grep -Ei "edr|falco|clam"`)
+
+ตรวจด้วย auditd: ค้นคำสั่งเหล่านี้ แล้วดูว่า parent คือ shell ของคน หรือของบริการ
+
+#### Task 4 · โจมตีแบบยิงแล้วทิ้ง และการดึงเครื่องมือ
+
+เป้าหมายของการโจมตีอัตโนมัติ: ติดตั้ง miner, ต่อเข้า botnet, ใช้เครื่องเป็น proxy
+
+ดึงเครื่องมือเข้าด้วย `wget`, `curl`, `scp`, `sftp`
+
+ตรวจจาก: traffic ออกไปที่ใหม่, ไฟล์ใหม่, alert จาก antivirus
+```bash
+sudo ausearch -i -x wget
+sudo ausearch -i -x curl
+```
+
+#### Task 6 · ตรวจจับการติดตั้ง miner
+
+| แหล่ง | เห็นอะไร |
+|---|---|
+| auditd | การแตกไฟล์ใน `/tmp`, `chmod +x`, การรัน |
+| network | สแกน port 22 ออกจำนวนมาก, ต่อ mining pool |
+| EDR | hash ของ miner, พฤติกรรม, CPU |
 
 ---
 
@@ -139,6 +227,42 @@ grep -E "useradd|usermod|new user" /var/log/auth.log
 
 ### การโจมตีแบบเจาะจง
 ต่างจาก botnet อัตโนมัติ: ผู้โจมตีพิมพ์เอง สำรวจลึก ย้ายไปเครื่องอื่น ลบร่องรอย และเป้าหมายคือข้อมูล — ต้อง escalate
+
+### เติมเต็มราย task
+
+#### Task 2 · ทำไมต้อง reverse shell
+
+การสั่งผ่านช่องโหว่ทีละคำสั่งไม่สะดวก ผู้โจมตีจึงเปิด shell โต้ตอบกลับไปหาตัวเอง (ขาออกมักผ่าน firewall ง่ายกว่าขาเข้า)
+
+ตรวจ: หา process ที่สร้าง `socat`/`nc`/`bash -i` แล้วไล่ parent ถ้าเป็นบริการเว็บคือเจาะแล้ว คำสั่งหลังจากนั้นจะเป็นลูกของ shell นี้ทั้งหมด
+
+#### Task 3 · ลำดับที่เห็นตอนยกสิทธิ์
+
+1. สำรวจหาช่อง: `sudo -l`, หาไฟล์ SUID, เช็กรุ่น kernel
+2. ดาวน์โหลดหรือ compile exploit
+3. รัน แล้ว `whoami` ได้ `root`
+
+ตรวจที่ลำดับรวม ไม่ใช่คำสั่งเดี่ยว
+
+#### Task 4 · จับตอนสร้าง persistence
+
+```bash
+sudo auditctl -w /etc/crontab -p wa -k persist
+sudo auditctl -w /etc/cron.d -p wa -k persist
+sudo auditctl -w /etc/systemd/system -p wa -k persist
+sudo ausearch -i -k persist
+```
+กลุ่มอย่าง APT29, Rocke, Sandworm มีรายงานว่าใช้ cron/systemd ฝังตัว
+
+#### Task 5 · persistence ผ่านแอปพลิเคชัน
+
+นอกจากบัญชี OS และ SSH key ผู้โจมตีอาจสร้าง admin ในเว็บแอป ฐานข้อมูล หรือ CMS ซึ่ง log ของ OS ไม่เห็น ต้องตรวจ audit log ของแอปนั้น
+
+#### Task 6 · Linux ในการโจมตีแบบเจาะจง
+
+- เป็นทางเข้า (server ที่เปิดสู่ภายนอก) ก่อนย้ายเข้าเครือข่าย Windows
+- จารกรรม: ฝังตัวเงียบบนอุปกรณ์ขอบหรือ server เป็นเวลานาน
+- ransomware ที่เล็ง Linux และ hypervisor เช่น ESXi
 
 ---
 

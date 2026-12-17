@@ -56,6 +56,22 @@ Spam, MalSpam (มี malware), Phishing, Spear Phishing, Whaling, Smishing, Vis
 ### Defang ก่อนบันทึก
 `http://bad.com` → `hxxp://bad[.]com` กันการกดโดยไม่ตั้งใจ
 
+### เติมเต็มราย task
+
+#### Task 4 · วิธีเปิดดู header ดิบ
+
+ใช้คำสั่งแสดงต้นฉบับในโปรแกรมอีเมล (เช่น View Message Source, Show original) หรือเปิดไฟล์ `.eml` ด้วย text editor
+
+#### Task 5 · ดู HTML source และประกอบไฟล์แนบคืน
+
+- เปิดต้นฉบับ HTML เพื่อดูปลายทางจริงใน `href` และรูปที่โหลดจากภายนอก
+- ไฟล์แนบ: หาส่วนที่มี `Content-Transfer-Encoding: base64` คัดลอกเฉพาะก้อนข้อมูลลงไฟล์แล้วถอดใน VM
+```bash
+base64 -d attachment.b64 > attachment.bin
+file attachment.bin
+sha256sum attachment.bin
+```
+
 ---
 
 ## 5.2 Phishing Emails in Action
@@ -79,6 +95,17 @@ Spam, MalSpam (มี malware), Phishing, Spear Phishing, Whaling, Smishing, Vis
 - หน้า login ปลอมที่ขึ้น "รหัสผิด" เพื่อให้กรอกซ้ำและเก็บรหัส
 - เอกสารปลอมที่พาไปหน้า "ล็อกอินด้วยอีเมลเพื่อดู"
 - ไฟล์ Excel ที่ให้กด Enable Content เพื่อรัน macro
+
+### เติมเต็มราย task
+
+#### Task 7 · เมื่อไฟล์แนบรันโปรแกรมได้
+
+อีเมลแจ้งจัดส่งพร้อมไฟล์แนบที่ทำให้มี executable ทำงาน อาจนำไปสู่
+1. ฝังตัว (persistence)
+2. ส่งข้อมูลออก
+3. ติดตั้ง ransomware
+
+SOC จึงต้องตรวจต่อที่เครื่อง ไม่จบที่การลบอีเมล: process หลังเปิดไฟล์, ไฟล์ใหม่, การเชื่อมต่อ, persistence
 
 ---
 
@@ -114,6 +141,28 @@ Get-FileHash .\invoice.pdf -Algorithm SHA256
 3. ดึง URL และไฟล์แนบ (ไม่คลิก)
 4. ตรวจ reputation และ sandbox
 5. ตัดสิน แล้วหาว่ามีใครได้รับ/คลิก/เปิดบ้าง
+
+### เติมเต็มราย task
+
+#### Task 4 · วิเคราะห์ body
+
+- คลิกขวาคัดลอกลิงก์ (ไม่กดเปิด) หรือให้เครื่องมือดึง URL ทั้งหมดจากต้นฉบับ เช่น CyberChef → Extract URLs
+- จด domain หลักของแต่ละ URL แยกจาก subdomain
+- ไฟล์แนบ: บันทึกใน VM แล้วหา SHA-256 ก่อนค้น reputation
+
+#### Task 6 · ขั้นตอนใช้ PhishTool
+
+1. อัปโหลดอีเมล `.eml` (อย่าอัปโหลดอีเมลจริงขององค์กรโดยไม่ได้รับอนุญาต)
+2. ดู header, ผล SPF/DKIM/DMARC, ลำดับ Received, URL และไฟล์แนบที่แยกให้
+3. ตรวจ artifact ต่อกับ threat intel (บางอย่างต้องตั้ง API key)
+4. ปิดเคส: เลือกผลตัดสิน, ติดป้าย artifact ที่เป็นอันตราย, จดเหตุผล
+
+#### Task 9 · อ่านรายงาน sandbox ของไฟล์ Excel
+
+- process tree: `EXCEL.EXE` สร้างอะไร
+- การเชื่อมต่อและ DNS ที่เกิดหลังเปิดไฟล์
+- ไฟล์ที่ถูกวางลงเครื่อง
+- ป้ายช่องโหว่หรือเทคนิคที่ sandbox ติดให้ (เอกสาร Office อาจใช้ CVE แทน macro)
 
 ---
 
@@ -155,6 +204,27 @@ _dmarc.example.com  TXT  "v=DMARC1; p=quarantine; rua=mailto:dmarc@example.com"
 
 ### ชั้นป้องกันขององค์กร
 email gateway กรองผู้ส่ง/URL/ไฟล์แนบ, sandbox, เขียน URL ใหม่เพื่อตรวจตอนคลิก, ป้ายเตือนอีเมลภายนอก, MFA ที่ทน phishing (FIDO2), อบรมผู้ใช้ และปุ่มรายงาน
+
+### เติมเต็มราย task
+
+#### Task 2 · เครื่องมือตรวจ SPF
+
+ใช้ SPF Surveyor ดูระเบียนและแตก `include` ให้เห็น ใช้ Google Admin Toolbox Messageheader อ่านผล SPF จาก header จริง
+
+#### Task 4 · ตรวจระเบียน DMARC
+
+ใช้ domain checker ออนไลน์ หรือถาม DNS ตรง
+```bash
+dig +short TXT _dmarc.example.com
+dig +short TXT example.com          # SPF
+```
+
+#### Task 7 · ตรวจอีเมลและไฟล์แนบใน PCAP
+
+- กรอง `imf` (Internet Message Format) เพื่อดูเนื้ออีเมลและ header
+- คลิกขวา → Follow → TCP Stream เพื่ออ่านบทสนทนา SMTP ทั้งหมด
+- File → Export Objects → IMF เพื่อดึงอีเมลออกมาเป็นไฟล์
+- ไฟล์แนบอยู่ในรูป base64 ต้องถอดก่อนคำนวณ hash
 
 ---
 
